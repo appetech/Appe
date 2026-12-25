@@ -965,9 +965,9 @@ def employee_checkin():
         }
         return
     except Exception as e:
-        # frappe.log_error("employee checkin error",f"{e}")
+        frappe.log_error("employee checkin error",f"{e}")
         frappe.response.message={
-            'status':True,
+            'status':False,
             'message':f'{e}'
         }
         return
