@@ -244,7 +244,16 @@ def get_safe_appe_settings():
 
 
 def generate_keys(user):
+    """Return the user's API key pair, creating it only if missing so other devices stay logged in."""
     user_details = frappe.get_doc("User", user)
+    if user_details.api_key:
+        try:
+            api_secret = user_details.get_password("api_secret", raise_exception=False)
+        except frappe.ValidationError:
+            api_secret = None  # not decryptable, e.g. site restored with another encryption key
+        if api_secret:
+            return user_details.api_key, api_secret
+
     api_secret = frappe.generate_hash(length=15)
 
     if not user_details.api_key:
