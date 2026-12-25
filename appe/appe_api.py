@@ -762,6 +762,14 @@ def leave_balance():
                 'message': 'No employee found'
             }
 
+        # Leave records come from ERPNext (v13) or HRMS; never make balances up
+        if not frappe.db.exists("DocType", "Leave Type"):
+            return {
+                'status': True,
+                'message': 'Leave balances are not available on this site',
+                'data': []
+            }
+
         data = []
 
         if erpnext_exists:
@@ -803,38 +811,6 @@ def leave_balance():
                     "remaining": remaining,
                     "color": color_map.get(leave_type, "0xFF6B7280")
                 })
-
-        else:
-            data = [
-                {
-                    "type": "Annual Leave",
-                    "total": 20,
-                    "used": 8,
-                    "remaining": 12,
-                    "color": "0xFF3B82F6",
-                },
-                {
-                    "type": "Sick Leave",
-                    "total": 10,
-                    "used": 3,
-                    "remaining": 7,
-                    "color": "0xFFEF4444",
-                },
-                {
-                    "type": "Casual Leave",
-                    "total": 12,
-                    "used": 5,
-                    "remaining": 7,
-                    "color": "0xFF10B981",
-                },
-                {
-                    "type": "Work From Home",
-                    "total": 15,
-                    "used": 6,
-                    "remaining": 9,
-                    "color": "0xFFF59E0B",
-                },
-            ]
 
         return {
             'status': True,
