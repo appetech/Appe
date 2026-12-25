@@ -21,6 +21,9 @@ def search_item_details():
 		# customer = get_customer_from_user(user)
 		if not customer:
 			frappe.throw("No Customer linked to this user.")
+		# Prices are customer specific: portal users see their own, staff need access to the customer.
+		if customer != get_customer_from_user(user):
+			frappe.has_permission("Customer", "read", doc=customer, throw=True)
 
 		filters = get_item_filters(search, item_code)
 		items = frappe.get_all(
