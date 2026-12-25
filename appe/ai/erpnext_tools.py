@@ -11,6 +11,7 @@ from .tools import (
 	_ensure_capability,
 	_ensure_doctype_allowed,
 	_require_unrestricted,
+	_user_has_unrestricted_access,
 	_settings,
 	register,
 )
@@ -237,7 +238,8 @@ def _h_outstanding_invoices(args: dict, ctx: dict) -> dict:
 	total = sum((r.get("outstanding_amount") or 0) for r in rows)
 
 	# Smart retry: caller specified company but got 0 — show what exists elsewhere
-	if not rows and company_used:
+	# (raw SQL ignores row-level permissions, so only for unrestricted users)
+	if not rows and company_used and _user_has_unrestricted_access(doctype):
 		other = frappe.db.sql(
 			f"""
 			SELECT company, COUNT(*) AS cnt, COALESCE(SUM(outstanding_amount), 0) AS total

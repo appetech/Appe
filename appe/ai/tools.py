@@ -306,8 +306,9 @@ def _h_count_records(args: dict, ctx: dict) -> dict:
 	_ensure_doctype_allowed(doctype)
 	_check_user_can("read", doctype)
 	filters = args.get("filters") or {}
-	count = frappe.db.count(doctype, filters=filters)
-	return {"doctype": doctype, "count": int(count or 0)}
+	# ponytail: get_list honours row-level permissions, db.count does not; use a COUNT query if this gets slow
+	count = len(frappe.get_list(doctype, filters=filters, pluck="name", limit_page_length=0))
+	return {"doctype": doctype, "count": count}
 
 
 # --- Create DocType --------------------------------------------------------
