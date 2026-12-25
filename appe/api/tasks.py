@@ -21,6 +21,11 @@ def haversine(lat1, lon1, lat2, lon2):
     return R * c
 
 
+def on_day(date):
+    # Employee Location.timestamp is a Data field holding "YYYY-MM-DD HH:mm:ss"
+    return [["timestamp", ">=", f"{date} 00:00:00"], ["timestamp", "<=", f"{date} 23:59:59"]]
+
+
 def create_daily_route_summary():
 
     date = frappe.utils.add_days(frappe.utils.today(), -1)
@@ -28,7 +33,7 @@ def create_daily_route_summary():
     employees = frappe.get_all(
         "Employee Location",
         fields=["employee"],
-        filters={"posting_date": date},
+        filters=on_day(date),
         group_by="employee"
     )
 
@@ -41,9 +46,7 @@ def process_employee(employee, date):
 
     locations = frappe.get_all(
         "Employee Location",
-        filters={
-            "employee": employee
-        },
+        filters=[["employee", "=", employee], *on_day(date)],
         fields=[
             "latitude",
             "longitude",
@@ -133,7 +136,7 @@ def process_employee(employee, date):
         })
 
     summary_name = frappe.db.exists(
-        "Employee Route Summary",
+        "Appe Employee Route Summary",
         {
             "employee": employee,
             "summary_date": date
@@ -142,12 +145,12 @@ def process_employee(employee, date):
 
     if summary_name:
         doc = frappe.get_doc(
-            "Employee Route Summary",
+            "Appe Employee Route Summary",
             summary_name
         )
     else:
         doc = frappe.new_doc(
-            "Employee Route Summary"
+            "Appe Employee Route Summary"
         )
 
     doc.employee = employee

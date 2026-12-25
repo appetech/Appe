@@ -17,7 +17,8 @@
   "activity_count",
   "total_activities",
   "route_geojson",
-  "activity_geojson"
+  "activity_geojson",
+  "timeline_json"
  ],
  "fields": [
   {
@@ -80,12 +81,17 @@
    "fieldname": "activity_geojson",
    "fieldtype": "Long Text",
    "label": "activity_geojson"
+  },
+  {
+   "fieldname": "timeline_json",
+   "fieldtype": "Long Text",
+   "label": "timeline_json"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-07-15 06:33:19.088007",
+ "modified": "2026-12-25 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "appe",
  "name": "Appe Employee Route Summary",
