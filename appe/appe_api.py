@@ -14,6 +14,8 @@ from typing import Optional
 from frappe.utils import get_datetime, now_datetime
 from frappe.utils import get_frappe_version
 
+from appe.appe.doctype.appe_chat.appe_chat import is_chat_admin, participants
+
 
 
 _ALLOWED_TYPES = {"Text", "Image", "Video", "Doc", "Pdf", "Location", "Attach"}
@@ -147,6 +149,9 @@ def receive_message(
     attach=None,
     **kwargs
 ):
+    # The sender is always the logged-in user; only a System Manager may send on behalf of others.
+    if not is_chat_admin():
+        sender = frappe.session.user
     sender = (sender or "").strip()
     receiver = (receiver or "").strip()
     raw_type = (message_type or type or "Text").strip()
@@ -187,8 +192,10 @@ def receive_message(
     frappe.db.commit()
 
     payload = doc.as_dict()
-    frappe.publish_realtime("new_chat_message", payload)
-    frappe.publish_realtime("chat_message", payload)
+    # Without `user`, publish_realtime broadcasts to every Desk user.
+    for user in participants(doc):
+        frappe.publish_realtime("new_chat_message", payload, user=user)
+        frappe.publish_realtime("chat_message", payload, user=user)
     return {"status": True, "message": payload}
 
 @frappe.whitelist()
@@ -203,6 +210,8 @@ def get_chat_messages(
     """
     if not user1 or not user2:
         frappe.throw("user1 and user2 are required", frappe.ValidationError)
+    if frappe.session.user not in (user1, user2) and not is_chat_admin():
+        frappe.throw("You can only read your own chats", frappe.PermissionError)
 
     rows = frappe.get_all(
         "Appe Chat",
