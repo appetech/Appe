@@ -258,4 +258,12 @@ doc_events = {
 # 	"Logging DocType Name": 30  # days to retain logs
 # }
 
+permission_query_conditions = {
+	"Appe Chat": "appe.appe.doctype.appe_chat.appe_chat.get_permission_query_conditions",
+}
+
+has_permission = {
+	"Appe Chat": "appe.appe.doctype.appe_chat.appe_chat.has_permission",
+}
+
 fixtures = ["Property Setter"]
