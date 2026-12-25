@@ -4,6 +4,8 @@ import re
 import frappe
 from frappe import _
 
+from appe.appe_ecommerce import _priced_cart
+
 GSTIN_PATTERN = re.compile(r"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$")
 INDIA_STATES = (
     "Andaman and Nicobar Islands",
@@ -1786,33 +1788,7 @@ def place_order(delivery_address="", notes="", items=None, customer_name=""):
             or frappe.db.get_value("Price List", {"selling": 1, "enabled": 1}, "name")
         )
 
-        quote_items = []
-        for raw in items:
-            if not isinstance(raw, dict):
-                continue
-            qty = float(raw.get("qty") or 0)
-            if qty <= 0:
-                continue
-            item_code = str(
-                raw.get("item_code") or raw.get("item") or raw.get("name") or ""
-            ).strip()
-            if not item_code:
-                continue
-            row = {
-                "item_code": item_code,
-                "qty": qty,
-                "rate": float(raw.get("rate") or 0),
-            }
-            uom = frappe.db.get_value("Item", item_code, "stock_uom")
-            if uom:
-                row["uom"] = uom
-            item_name = str(raw.get("item_name") or raw.get("description") or "").strip()
-            if item_name:
-                row["item_name"] = item_name[:140]
-            quote_items.append(row)
-
-        if not quote_items:
-            frappe.throw(_("Cart is empty"))
+        quote_items = _priced_cart(items)
 
         terms = (notes or "").strip()
         if delivery_address:
@@ -1857,31 +1833,20 @@ def place_order(delivery_address="", notes="", items=None, customer_name=""):
     total_qty = 0
     grand_total = 0
     rows = []
-    for raw in items:
-        if not isinstance(raw, dict):
-            continue
-        qty = float(raw.get("qty") or 0)
-        if qty <= 0:
-            continue
-        rate = float(raw.get("rate") or 0)
-        amount = qty * rate
-        total_qty += qty
+    for line in _priced_cart(items):
+        amount = line["qty"] * line["rate"]
+        total_qty += line["qty"]
         grand_total += amount
-        item_code = str(
-            raw.get("item_code") or raw.get("item") or raw.get("name") or ""
-        ).strip()
         rows.append(
             {
-                "item": item_code,
-                "item_name": raw.get("item_name") or raw.get("description") or item_code,
-                "uom": raw.get("uom"),
-                "qty": qty,
-                "rate": rate,
+                "item": line["item_code"],
+                "item_name": line["item_name"],
+                "uom": line["uom"],
+                "qty": line["qty"],
+                "rate": line["rate"],
                 "amount": amount,
             }
         )
-    if not rows:
-        frappe.throw(_("Cart is empty"))
 
     doc = frappe.get_doc(
         {

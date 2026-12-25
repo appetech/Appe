@@ -2358,6 +2358,46 @@ def get_order(name):
     return payload
 
 
+def _priced_cart(items):
+    """Turn client cart lines into order lines priced from the catalogue.
+
+    Only the item, quantity and UOM come from the client; its rate is ignored.
+    """
+    lines = []
+    for raw in items:
+        if not isinstance(raw, dict):
+            continue
+        qty = float(raw.get("qty") or 0)
+        if not 0 < qty < float("inf"):  # also rejects NaN
+            continue
+        code = str(raw.get("item_code") or raw.get("item") or raw.get("name") or "").strip()
+        if not code:
+            continue
+        item = get_item(code)  # same price the shop shows; throws if missing or inactive
+        uom = str(raw.get("uom") or "").strip() or item.get("uom") or ""
+        rate = float(item.get("rate") or 0)
+        factor = 1.0
+        if uom != (item.get("uom") or ""):
+            unit = next((row for row in item.get("uoms") or [] if row.get("uom") == uom), None)
+            if not unit:
+                frappe.throw(_("{0} is not sold in {1}").format(code, uom))
+            factor = float(unit.get("conversion_factor") or 1)
+            rate = float(unit.get("rate") or 0) or rate * factor
+        lines.append(
+            {
+                "item_code": item.get("item_code") or code,
+                "item_name": str(item.get("item_name") or code)[:140],
+                "uom": uom,
+                "conversion_factor": factor,
+                "qty": qty,
+                "rate": rate,
+            }
+        )
+    if not lines:
+        frappe.throw(_("Cart is empty"))
+    return lines
+
+
 @frappe.whitelist()
 def place_order(delivery_address="", notes="", items=None, customer_name=""):
     """Simple checkout: cart items → Quotation (ERPNext) or Appe Order."""
@@ -2388,33 +2428,7 @@ def place_order(delivery_address="", notes="", items=None, customer_name=""):
             or frappe.db.get_value("Price List", {"selling": 1, "enabled": 1}, "name")
         )
 
-        quote_items = []
-        for raw in items:
-            if not isinstance(raw, dict):
-                continue
-            qty = float(raw.get("qty") or 0)
-            if qty <= 0:
-                continue
-            item_code = str(
-                raw.get("item_code") or raw.get("item") or raw.get("name") or ""
-            ).strip()
-            if not item_code:
-                continue
-            row = {
-                "item_code": item_code,
-                "qty": qty,
-                "rate": float(raw.get("rate") or 0),
-            }
-            uom = frappe.db.get_value("Item", item_code, "stock_uom")
-            if uom:
-                row["uom"] = uom
-            item_name = str(raw.get("item_name") or raw.get("description") or "").strip()
-            if item_name:
-                row["item_name"] = item_name[:140]
-            quote_items.append(row)
-
-        if not quote_items:
-            frappe.throw(_("Cart is empty"))
+        quote_items = _priced_cart(items)
 
         terms = (notes or "").strip()
         if delivery_address:
@@ -2462,31 +2476,20 @@ def place_order(delivery_address="", notes="", items=None, customer_name=""):
     total_qty = 0
     grand_total = 0
     rows = []
-    for raw in items:
-        if not isinstance(raw, dict):
-            continue
-        qty = float(raw.get("qty") or 0)
-        if qty <= 0:
-            continue
-        rate = float(raw.get("rate") or 0)
-        amount = qty * rate
-        total_qty += qty
+    for line in _priced_cart(items):
+        amount = line["qty"] * line["rate"]
+        total_qty += line["qty"]
         grand_total += amount
-        item_code = str(
-            raw.get("item_code") or raw.get("item") or raw.get("name") or ""
-        ).strip()
         rows.append(
             {
-                "item": item_code,
-                "item_name": raw.get("item_name") or raw.get("description") or item_code,
-                "uom": raw.get("uom"),
-                "qty": qty,
-                "rate": rate,
+                "item": line["item_code"],
+                "item_name": line["item_name"],
+                "uom": line["uom"],
+                "qty": line["qty"],
+                "rate": line["rate"],
                 "amount": amount,
             }
         )
-    if not rows:
-        frappe.throw(_("Cart is empty"))
 
     doc = frappe.get_doc(
         {
