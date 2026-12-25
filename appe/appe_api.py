@@ -414,8 +414,8 @@ def my_profile_details():
 @frappe.whitelist(allow_guest=True)
 def sendOTP():
     frappe.local.response["message"] = {
-        "status": True,
-        "message": "OTP sent successfully",  
+        "status": False,
+        "message": "OTP login is not available. Please log in with your password.",
     }
     return
 
