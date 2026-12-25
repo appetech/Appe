@@ -471,7 +471,6 @@ def verifyOTP(usr, pwd):
 @frappe.whitelist()
 def storelocation():
     try:
-        frappe.log_error("location",frappe.form_dict)
         locations = frappe.form_dict.get('locations') or []
 
         for loc in locations:
@@ -486,7 +485,7 @@ def storelocation():
             # timestamp = frappe.form_dict.get('timestamp')
 
             if not latitude or not longitude:
-                frappe.throw(_("Latitude and Longitude are required."))
+                frappe.throw("Latitude and Longitude are required.")
 
             current_timestamp = frappe.utils.format_datetime(frappe.utils.get_datetime(timestamp), 'YYYY-MM-dd HH:mm:ss')
 
@@ -563,7 +562,7 @@ def gettasks_and_request_and_attendancedata():
             fields=["*"]
         )
 
-        if len(emp):
+        if not emp:
             frappe.response.message = {
                 "status": False,
                 "message": "No employee record found for the current user.",
@@ -944,7 +943,6 @@ def employee_checkin_status():
 @frappe.whitelist()
 def employee_checkin():
     try:
-        frappe.log_error('employee_checkin',frappe.form_dict)
         erpnext_exists = get_apps()
         employee = frappe.get_doc("Employee" if erpnext_exists else "Appe Employee",{"user_id":frappe.session.user})
         newdoc= frappe.get_doc({'doctype': 'Employee Checkin' if erpnext_exists else 'Appe Check-in',
