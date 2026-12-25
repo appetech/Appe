@@ -6,7 +6,6 @@ import base64
 import os
 from frappe.utils import get_files_path, get_site_name, now, get_url, today
 import requests
-from frappe.utils.password import check_password, get_password_reset_limit
 import gzip
 
 import re
@@ -268,6 +267,7 @@ def login_user(usr, pwd):
         }
         return
     user_email = ""
+    userm = None
     user_exist = frappe.db.count("User",{'email': usr,'enabled':1})
     if user_exist > 0:
         userm = frappe.db.get_all('User', filters={'email': usr,'enabled':1}, fields=['name','email','username','full_name','user_image','mobile_no','location','gender','language','time_zone','enabled','user_type'])
@@ -277,11 +277,12 @@ def login_user(usr, pwd):
     if userm:
         user_email = userm[0].name
         try:
-            check_password(user_email, pwd)
+            # Not check_password(): this also applies the site's login attempt limits and refuses disabled users
+            frappe.local.login_manager.authenticate(user_email, pwd)
         except Exception as e:
             frappe.local.response["message"] = {
                 "status": False,
-                "message": "User Password  Is Not Correct",
+                "message": str(e) or "User Password  Is Not Correct",
             }
             return
 
@@ -434,11 +435,12 @@ def verifyOTP(usr, pwd):
         userm = frappe.db.get_all('User', filters={'email': usr}, fields=['*'])
         user_email = userm[0].name
         try:
-            check_password(user_email, pwd)
+            # Not check_password(): this also applies the site's login attempt limits and refuses disabled users
+            frappe.local.login_manager.authenticate(user_email, pwd)
         except Exception as e:
             frappe.local.response["message"] = {
                 "status": False,
-                "message": "User Password  Is Not Correct",
+                "message": str(e) or "User Password  Is Not Correct",
             }
             return
 
