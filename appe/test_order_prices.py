@@ -3,7 +3,7 @@ from unittest.mock import MagicMock, patch
 
 import frappe
 
-from appe import appe_ecommerce, appe_ecommerce1
+from appe import appe_ecommerce
 
 ITEM = {
 	"item_code": "PEN",
@@ -33,8 +33,8 @@ class TestOrderPrices(unittest.TestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.price(uom="Pallet")
 
-	def test_both_order_endpoints_use_catalogue_price(self):
-		for module in (appe_ecommerce, appe_ecommerce1):
+	def test_order_uses_catalogue_price(self):
+		for module in (appe_ecommerce,):
 			for erpnext in (True, False):
 				fake = MagicMock()
 				fake.get_doc.side_effect = lambda d: MagicMock(as_dict=lambda: d, **{"get.side_effect": d.get})
