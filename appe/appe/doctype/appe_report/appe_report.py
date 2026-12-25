@@ -12,6 +12,8 @@ class AppeReport(Document):
 	
 @frappe.whitelist()
 def get_third_party_reports(appe_api_integration, text=None):
+	# Calls the remote site with the stored integration token
+	frappe.has_permission("Appe Report", "write", throw=True)
 	if appe_api_integration:
 
 		url = frappe.db.get_value("Appe API Integration",appe_api_integration,"url")
