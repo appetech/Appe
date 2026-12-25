@@ -12,6 +12,12 @@ import re
 from typing import Optional
 from frappe.utils import get_datetime, now_datetime
 from frappe.utils import get_frappe_version
+from frappe.twofactor import (
+    authenticate_for_2factor,
+    confirm_otp_token,
+    get_cached_user_pass,
+    should_run_2fa,
+)
 
 
 
@@ -257,6 +263,36 @@ def generate_keys(user):
     return user_details.api_key, api_secret
 
 
+def check_two_factor(user, usr):
+    """Return an error response if `user` still has to pass 2FA, else None.
+
+    The first call sends the code and returns a tmp_id. The app then repeats the login with the
+    same usr and pwd plus `otp` and `tmp_id`, as on Frappe's own login.
+    """
+    if not should_run_2fa(user):
+        return None
+    try:
+        if frappe.form_dict.get("otp"):
+            # Frappe looks the code up by tmp_id only, so make sure it was issued for this login.
+            if get_cached_user_pass()[0] not in (user, usr):
+                return {"status": False, "message": "Login session expired, please log in again"}
+        else:
+            authenticate_for_2factor(user)
+        if confirm_otp_token(frappe.local.login_manager):
+            return None
+    except Exception as e:
+        return {"status": False, "message": str(e) or "Incorrect verification code"}
+    return {
+        "status": False,
+        "type": "two_factor",
+        "message": "Verification code required",
+        "data": {
+            "tmp_id": frappe.local.response.get("tmp_id"),
+            "verification": frappe.local.response.get("verification"),
+        },
+    }
+
+
 @frappe.whitelist(allow_guest=True)
 def login_user(usr, pwd):
 
@@ -284,6 +320,11 @@ def login_user(usr, pwd):
                 "status": False,
                 "message": str(e) or "User Password  Is Not Correct",
             }
+            return
+
+        two_factor_error = check_two_factor(user_email, usr)
+        if two_factor_error:
+            frappe.local.response["message"] = two_factor_error
             return
 
          # ✅ Create login session
@@ -442,6 +483,11 @@ def verifyOTP(usr, pwd):
                 "status": False,
                 "message": str(e) or "User Password  Is Not Correct",
             }
+            return
+
+        two_factor_error = check_two_factor(user_email, usr)
+        if two_factor_error:
+            frappe.local.response["message"] = two_factor_error
             return
 
 
